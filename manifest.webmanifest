@@ -2,8 +2,8 @@
   "name": "Журнал · craft.braids",
   "short_name": "Журнал",
   "display": "standalone",
-  "background_color": "#24201C",
-  "theme_color": "#24201C",
+  "background_color": "#F1EBE3",
+  "theme_color": "#F1EBE3",
   "lang": "ru",
   "icons": [
     {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
