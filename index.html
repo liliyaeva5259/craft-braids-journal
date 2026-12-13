@@ -105,7 +105,8 @@ nav button.on{color:var(--blue);font-weight:700}
 .in-t:focus{outline:none;border-color:var(--blue)}
 textarea.in-t{height:72px;padding:12px 14px;resize:none}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
+.three .btn{padding:0 8px;font-size:13px}
 .grp{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-weight:700;margin:6px 0 2px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{min-height:38px;padding:6px 12px;border-radius:19px;border:1.5px solid var(--line);background:var(--card);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px;text-align:left}
@@ -192,6 +193,9 @@ const SEP = '; ';
 const STATUS = { wait: 'Ждём', done: 'Пришла', cancel: 'Отмена', noshow: 'Не пришла' };
 const active = r => r.status !== 'cancel' && r.status !== 'noshow';
 const svc = r => (r.services || '').split(SEP).filter(Boolean);
+const tgNick = t => String(t || '').trim().replace(/^https?:\/\/(www\.)?t(elegram)?\.me\//i, '').replace(/^@/, '').replace(/[^\w]/g, '');
+const tgLink = (t, p) => { const n = tgNick(t); if (n) return 'https://t.me/' + n; let d = digits(p); if (d.startsWith('0')) d = '84' + d.slice(1); return 'https://t.me/+' + d; };
+const contactBtns = (phone, tg) => (phone || tgNick(tg)) ? `<div class="three sec">${phone ? `<button class="btn ghost" data-act="ext" data-v="${esc(waLink(phone))}">${ICON.wa}WhatsApp</button>` : ''}<button class="btn ghost" data-act="ext" data-tg="1" data-v="${esc(tgLink(tg, phone))}">${ICON.tg}Telegram</button>${phone ? `<a class="btn ghost" href="tel:${esc(phone.replace(/[^\d+]/g, ''))}">${ICON.phone}Звонок</a>` : ''}</div>` : '';
 const waLink = p => { let d = digits(p); if (d.startsWith('0')) d = '84' + d.slice(1); return 'https://wa.me/' + d; };
 const ICON = {
   plus: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
@@ -204,6 +208,7 @@ const ICON = {
   tag: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>',
   money: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/></svg>',
   wa: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.2z"/></svg>',
+  tg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4L3 11l6 2 2 6 3-4 5 4z"/><path d="M9 13l12-9"/></svg>',
   phone: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
 };
 const MEANDER = '<div class="meander" style="height:1px;background:#5A5047"></div>';
@@ -338,7 +343,7 @@ function clients() {
     const key = digits(r.phone).length >= 6 ? 'p' + digits(r.phone).slice(-9) : 'n' + r.client.trim().toLowerCase();
     let c = m.get(key);
     if (!c) { c = { key, name: r.client, phone: '', recs: [] }; m.set(key, c); }
-    c.name = r.client; if (r.phone) c.phone = r.phone; c.recs.push(r);
+    c.name = r.client; if (r.phone) c.phone = r.phone; if (r.tg) c.tg = r.tg; c.recs.push(r);
   }
   const t = today();
   return [...m.values()].map(c => {
@@ -550,7 +555,7 @@ let F = null;
 function openRecord(id, preset = {}) {
   const r = id && S.records.find(x => x.id === id);
   F = r ? Object.assign({}, r, { services: svc(r), priceManual: true, durManual: true, warned: false })
-    : Object.assign({ id: null, date: ui.tab === 'today' ? ui.date : today(), time: '', duration: 60, client: '', phone: '', services: [], price: 0, priceManual: false, durManual: false, status: 'wait', note: '', warned: false }, preset);
+    : Object.assign({ id: null, date: ui.tab === 'today' ? ui.date : today(), time: '', duration: 60, client: '', phone: '', tg: '', services: [], price: 0, priceManual: false, durManual: false, status: 'wait', note: '', warned: false }, preset);
   if (!r) recalc();
   showRecordForm();
 }
@@ -562,6 +567,7 @@ function showRecordForm() {
   openSheet(`${head(r ? 'Изменить запись' : 'Новая запись')}
     <div class="f"><label for="rf-c">Клиентка</label><input class="in-t" id="rf-c" value="${esc(F.client)}" placeholder="Имя" autocomplete="off"><div class="sugg" id="rf-s"></div></div>
     <div class="f"><label for="rf-p">Телефон / WhatsApp</label><input class="in-t" id="rf-p" type="tel" value="${esc(F.phone)}" placeholder="+84 …" autocomplete="off"></div>
+    <div class="f"><label for="rf-tg">Telegram (если есть)</label><input class="in-t" id="rf-tg" value="${esc(F.tg || '')}" placeholder="@ник" autocomplete="off" autocapitalize="off"></div>
     <div class="f"><span class="lb">Когда</span><div class="two"><input class="in-t" id="rf-d" type="date" value="${esc(F.date)}" aria-label="Дата"><input class="in-t" id="rf-t" type="time" step="900" value="${esc(F.time)}" aria-label="Время"></div></div>
     <div class="f"><span class="lb">Услуги — можно выбрать несколько</span><div id="rf-chips">${groups.map(g => `<div class="grp">${esc(g)}</div><div class="chips">${S.services.filter(s => (s.group || 'Услуги') === g).map(s => `<button class="chip ${F.services.includes(s.name) ? 'on' : ''}" data-act="svc" data-v="${esc(s.name)}">${esc(s.name)} <small>${s.price ? fmt(s.price) : 'цена вручную'}</small></button>`).join('')}</div>`).join('')}
     <div class="chips" style="margin-top:8px"><button class="chip" style="border-style:dashed;color:var(--blue)" data-act="newSvcRec">+ Новая услуга</button></div></div></div>
@@ -573,6 +579,7 @@ function showRecordForm() {
   const c = $('#rf-c');
   c.addEventListener('input', () => { F.client = c.value; suggest(); });
   $('#rf-p').addEventListener('input', e => F.phone = e.target.value);
+  $('#rf-tg').addEventListener('input', e => F.tg = e.target.value);
   $('#rf-d').addEventListener('change', e => { F.date = e.target.value; F.warned = false; });
   $('#rf-t').addEventListener('change', e => { F.time = e.target.value; F.warned = false; });
   $('#rf-du').addEventListener('change', e => { F.duration = +e.target.value; F.durManual = true; F.warned = false; });
@@ -612,7 +619,7 @@ function saveRec() {
   }
   const now = new Date().toISOString();
   const old = F.id && S.records.find(x => x.id === F.id);
-  const rec = { id: F.id || uid(), date: F.date, time: F.time, duration: +F.duration || 60, client: F.client.trim(), phone: F.phone.trim(), services: F.services.join(SEP), price: +F.price || 0, status: F.status || 'wait', note: F.note.trim(), created: old ? old.created : now, updated: now };
+  const rec = { id: F.id || uid(), date: F.date, time: F.time, duration: +F.duration || 60, client: F.client.trim(), phone: F.phone.trim(), tg: tgNick(F.tg), services: F.services.join(SEP), price: +F.price || 0, status: F.status || 'wait', note: F.note.trim(), created: old ? old.created : now, updated: now };
   upsert('records', rec, 'upsertRecord');
   haptic(); ui.date = rec.date; ui.tab = 'today'; closeSheet(); toast(old ? 'Сохранено' : 'Записано · ' + dayShort(rec.date) + ', ' + rec.time);
 }
@@ -629,7 +636,7 @@ function openRecActions(id) {
     </div>
     <div class="lb small muted" style="font-weight:600;margin-bottom:6px">Статус</div>
     <div class="stat4">${Object.entries(STATUS).map(([k, l]) => `<button class="${r.status === k ? 'st-' + k : ''}" style="${r.status === k ? 'border-color:currentColor' : ''}" data-act="status" data-id="${r.id}" data-v="${k}">${l}</button>`).join('')}</div>
-    ${r.phone ? `<div class="two sec"><a class="btn ghost" href="${waLink(r.phone)}" target="_blank" rel="noopener">${ICON.wa}WhatsApp</a><a class="btn ghost" href="tel:${esc(r.phone.replace(/[^\d+]/g, ''))}">${ICON.phone}Позвонить</a></div>` : ''}
+    ${contactBtns(r.phone, r.tg)}
     <div class="two sec"><button class="btn soft" data-act="editRec" data-v="${r.id}">Изменить</button><button class="btn danger" data-act="delRec" data-v="${r.id}">Удалить</button></div>`);
 }
 
@@ -668,7 +675,7 @@ function openClient(key) {
   openSheet(`${head(esc(c.name))}
     <div class="kpi" style="margin-bottom:12px"><div class="card"><span class="small muted">Визитов</span><span class="v">${c.visits}</span></div><div class="card"><span class="small muted">Всего</span><span class="v">${fmt(c.total)}</span></div></div>
     ${c.note ? `<div class="card small" style="padding:12px 14px;margin-bottom:12px"><span class="muted">Последняя заметка:</span> ${esc(c.note)}</div>` : ''}
-    ${c.phone ? `<div class="two" style="margin-bottom:8px"><a class="btn ghost" href="${waLink(c.phone)}" target="_blank" rel="noopener">${ICON.wa}WhatsApp</a><a class="btn ghost" href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">${ICON.phone}Позвонить</a></div>` : ''}
+    <div style="margin-bottom:8px">${contactBtns(c.phone, c.tg)}</div>
     <button class="btn wide" data-act="again" data-v="${esc(c.key)}">${ICON.plus}Записать снова</button>
     <h2 class="sec" style="font-size:21px">История</h2>
     <div class="card lines" style="margin-top:8px">${hist.map(r => `<button class="li" data-act="recFromClient" data-v="${r.id}"><span style="flex:1;display:flex;flex-direction:column;gap:1px"><span style="font-size:13px;font-weight:600">${dayShort(r.date)}, ${esc(r.time)}</span><span class="small muted">${esc(svc(r).join(' + ') || '—')}</span></span><span style="display:flex;flex-direction:column;align-items:flex-end;gap:3px"><span style="font-size:13px;font-weight:600">${fmt(r.price)}</span><span class="pill st-${r.status}">${STATUS[r.status]}</span></span></button>`).join('')}</div>`);
@@ -690,7 +697,7 @@ const A = {
   status: d => { const r = S.records.find(x => x.id === d.id); if (!r) return; const nr = Object.assign({}, r, { status: d.v, updated: new Date().toISOString() }); upsert('records', nr, 'upsertRecord'); haptic(); closeSheet(); toast(STATUS[d.v]); },
   delRec: (d, el) => { if (el.dataset.sure) { remove('records', d.v, 'deleteRecord'); closeSheet(); toast('Запись удалена'); } else { el.dataset.sure = '1'; el.textContent = 'Точно удалить?'; } },
   svc: (d, el) => { const i = F.services.indexOf(d.v); if (i >= 0) F.services.splice(i, 1); else F.services.push(d.v); el.classList.toggle('on'); F.priceManual = false; recalc(); $('#rf-pr').value = fmt(F.price); $('#rf-sum').textContent = sumLine(); const sel = $('#rf-du'); if (![...sel.options].some(o => +o.value === +F.duration)) sel.add(new Option(hm(F.duration), F.duration)); sel.value = F.duration; },
-  pickClient: d => { const c = clients().find(x => x.key === d.v); if (!c) return; F.client = c.name; F.phone = c.phone || ''; $('#rf-c').value = F.client; $('#rf-p').value = F.phone; $('#rf-s').innerHTML = c.note ? `<div class="small muted" style="padding:2px 4px">Заметка: ${esc(c.note)}</div>` : ''; },
+  pickClient: d => { const c = clients().find(x => x.key === d.v); if (!c) return; F.client = c.name; F.phone = c.phone || ''; F.tg = c.tg || ''; $('#rf-c').value = F.client; $('#rf-p').value = F.phone; $('#rf-tg').value = F.tg; $('#rf-s').innerHTML = c.note ? `<div class="small muted" style="padding:2px 4px">Заметка: ${esc(c.note)}</div>` : ''; },
   saveRec: () => saveRec(),
   newExp: () => openExpense(null),
   exp: d => openExpense(d.v),
@@ -698,7 +705,8 @@ const A = {
   saveExp: () => saveExp(),
   delExp: (d, el) => { if (el.dataset.sure) { remove('expenses', d.v, 'deleteExpense'); closeSheet(); toast('Расход удалён'); } else { el.dataset.sure = '1'; el.textContent = 'Точно удалить?'; } },
   client: d => openClient(d.v),
-  again: d => { const c = clients().find(x => x.key === d.v); if (!c) return; openRecord(null, { client: c.name, phone: c.phone || '', services: c.lastRec ? svc(c.lastRec) : [], note: '' }); },
+  again: d => { const c = clients().find(x => x.key === d.v); if (!c) return; openRecord(null, { client: c.name, phone: c.phone || '', tg: c.tg || '', services: c.lastRec ? svc(c.lastRec) : [], note: '' }); },
+  ext: d => { const u = d.v; try { if (inTG && d.tg && TG.openTelegramLink) { TG.openTelegramLink(u); return; } if (inTG && TG.openLink) { TG.openLink(u); return; } } catch (e) {} window.open(u, '_blank', 'noopener'); },
   close: () => { if (SV && SV.fromRecord && F) { SV = null; showRecordForm(); } else { SV = null; closeSheet(); } },
   newSvc: () => openService(null),
   svcEdit: d => openService(d.v),

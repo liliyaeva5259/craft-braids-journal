@@ -15,8 +15,8 @@ const SUMMARY_HOUR = 21;                          // во сколько сла�
 const P = PropertiesService.getScriptProperties();
 
 const SHEETS = {
-  records:  { name: 'Записи',    cols: ['id', 'date', 'time', 'duration', 'client', 'phone', 'services', 'price', 'status', 'note', 'created', 'updated'],
-              titles: ['id', 'Дата', 'Время', 'Минут', 'Клиентка', 'Телефон', 'Услуги', 'Цена', 'Статус', 'Заметка', 'Создано', 'Изменено'] },
+  records:  { name: 'Записи',    cols: ['id', 'date', 'time', 'duration', 'client', 'phone', 'services', 'price', 'status', 'note', 'created', 'updated', 'tg'],
+              titles: ['id', 'Дата', 'Время', 'Минут', 'Клиентка', 'Телефон', 'Услуги', 'Цена', 'Статус', 'Заметка', 'Создано', 'Изменено', 'Telegram'] },
   expenses: { name: 'Расходы',   cols: ['id', 'date', 'name', 'category', 'amount', 'created'],
               titles: ['id', 'Дата', 'Что', 'Категория', 'Сумма', 'Создано'] },
   services: { name: 'Прайс',     cols: ['group', 'name', 'price', 'duration'],
@@ -107,7 +107,7 @@ function connectTelegram() {
   });
   ScriptApp.newTrigger('dailySummary').timeBased().atHour(SUMMARY_HOUR).nearMinute(0).everyDays(1).inTimezone(TZ).create();
   ScriptApp.newTrigger('pollBot').timeBased().everyMinutes(5).create();
-  Logger.log('Ссылка для Анастасии (откроет бота и подключит итоги): ' + startLink());
+  Logger.log('Личная ссылка на бота для мастера (откроет бота и подключит итоги): ' + startLink());
   Logger.log('Ссылка на приложение: ' + appUrl_());
 }
 
@@ -245,6 +245,8 @@ function findRow_(sh, id) {
 function upsert_(key, d) {
   if (!d.id) throw new Error('no id');
   const sh = sheet_(key), row = toRow_(key, d), at = findRow_(sh, d.id);
+  const lastTitle = SHEETS[key].titles.length;
+  if (sh.getRange(1, lastTitle).getValue() === '') sh.getRange(1, lastTitle).setValue(SHEETS[key].titles[lastTitle - 1]).setFontWeight('bold');
   if (at > 0) sh.getRange(at, 1, 1, row.length).setValues([row]);
   else sh.getRange(sh.getLastRow() + 1, 1, 1, row.length).setValues([row]);
   if (key === 'records' && at < 0) sortRecords_(sh);
