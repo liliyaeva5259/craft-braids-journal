@@ -344,7 +344,6 @@ function send_(chatId, html, withButton) {
 /** Каждые 5 минут: принимает «Старт» по личной ссылке, /today и /stop. */
 function pollBot() {
   if (!P.getProperty('BOT_TOKEN')) return;
-  try { remindUpcoming_(); } catch (e) { Logger.log(e); }
   const offset = Number(P.getProperty('TG_OFFSET') || 0);
   const upd = tg_('getUpdates', { offset: offset, timeout: 0, allowed_updates: ['message'] }).result;
   upd.forEach(function (u) {
@@ -355,7 +354,7 @@ function pollBot() {
     if (text === '/start ' + P.getProperty('START_CODE')) {
       if (!known) { list.push(id); setChats_(list); }
       tg_('setChatMenuButton', { chat_id: id, menu_button: { type: 'web_app', text: 'Журнал', web_app: { url: appUrl_() } } });
-      send_(id, '<b>Журнал подключён</b>\n\nКаждый вечер около ' + SUMMARY_HOUR + ':00 буду присылать итог дня и записи на завтра (с кнопками «Напомнить» клиенткам), а за 2 часа до каждой записи — напоминание вам.\n\n' +
+      send_(id, '<b>Журнал подключён</b>\n\nКаждый вечер около ' + SUMMARY_HOUR + ':00 буду присылать итог дня и записи на завтра (с кнопками «Напомнить» клиенткам).\n\n' +
         'Журнал открывается кнопкой ниже или кнопкой «Журнал» слева от поля ввода. ' +
         'Чтобы он был иконкой на телефоне, откройте его, нажмите ⋯ вверху и выберите «Добавить на главный экран».', true);
     } else if (!known) {
