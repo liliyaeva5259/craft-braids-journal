@@ -156,6 +156,10 @@ textarea.in-t{height:72px;padding:12px 14px;resize:none}
 .toast.on{opacity:1}
 .hint{background:var(--card);border-radius:16px;padding:12px 14px;font-size:13px;display:flex;gap:10px;align-items:flex-start;margin-top:12px}
 .welcome{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;gap:14px}
+.msgprev{padding:12px 14px;margin-bottom:12px;white-space:pre-wrap;font-size:14px;line-height:1.45;background:var(--linen)}
+.msgset summary{list-style:none;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.msgset summary::-webkit-details-marker{display:none}
+.msgset textarea{height:auto;padding:10px 12px;width:100%;font-size:14px;line-height:1.4;resize:vertical;min-height:90px}
 </style>
 </head>
 <body>
@@ -198,6 +202,35 @@ const tgNick = t => String(t || '').trim().replace(/^https?:\/\/(www\.)?t(elegra
 const tgLink = (t, p) => { const n = tgNick(t); if (n) return 'https://t.me/' + n; let d = digits(p); if (d.startsWith('0')) d = '84' + d.slice(1); return 'https://t.me/+' + d; };
 const contactBtns = (phone, tg) => (phone || tgNick(tg)) ? `<div class="three sec">${phone ? `<button class="btn ghost" data-act="ext" data-v="${esc(waLink(phone))}">${ICON.wa}WhatsApp</button>` : ''}<button class="btn ghost" data-act="ext" data-tg="1" data-v="${esc(tgLink(tg, phone))}">${ICON.tg}Telegram</button>${phone ? `<a class="btn ghost" href="tel:${esc(phone.replace(/[^\d+]/g, ''))}">${ICON.phone}Звонок</a>` : ''}</div>` : '';
 const waLink = p => { let d = digits(p); if (d.startsWith('0')) d = '84' + d.slice(1); return 'https://wa.me/' + d; };
+/* ---------- messages to clients ---------- */
+const MSG_DEF = {
+  msg_tips: 'Рекомендации перед заплетением:\n• За 10–12 часов вымойте голову обычным шампунем — без бальзама и маски. По желанию можно сделать лёгкий пилинг кожи головы.\n• В день плетения не мойте голову, не делайте укладку и не наносите укладочные средства на волосы.',
+  msg_confirm: 'Здравствуйте, {имя}! 🤍\nВы записаны ко мне на {услуга}.\n📅 {дата}, {время}\n💰 Стоимость: {цена}\n\n{рекомендации}\n\nДо встречи! Дарья · craft.braids',
+  msg_remind: 'Здравствуйте, {имя}! 🤍\nНапоминаю: {когда} в {время} жду вас на {услуга}.\n💰 Стоимость: {цена}\n\n{рекомендации}\n\nДо встречи! Дарья · craft.braids',
+};
+const msgT = k => (S.settings[k] && String(S.settings[k]).trim()) ? String(S.settings[k]) : MSG_DEF[k];
+const wdLong = s => WDF[parseD(s).getDay()].toLowerCase() + ', ' + dayLong(s);
+function fillMsg(kind, r) {
+  const name = String(r.client || '').trim().split(/\s+/)[0] || '';
+  return msgT(kind === 'remind' ? 'msg_remind' : 'msg_confirm')
+    .replace(/\{имя\}/g, name).replace(/\{когда\}/g, r.date === today() ? 'сегодня, ' + dayLong(r.date) + ',' : r.date === addDays(today(), 1) ? 'завтра, ' + dayLong(r.date) + ',' : wdLong(r.date) + ',').replace(/\{дата\}/g, wdLong(r.date)).replace(/\{время\}/g, r.time)
+    .replace(/\{услуга\}/g, svc(r).join(' + ').toLowerCase() || 'процедуру')
+    .replace(/\{цена\}/g, +r.price ? fmt(r.price) + ' ₫' : 'по договорённости')
+    .replace(/\{рекомендации\}/g, msgT('msg_tips')).replace(/\n{3,}/g, '\n\n').trim();
+}
+const msgUrl = (via, r, text) => via === 'wa' ? waLink(r.phone) + '?text=' + encodeURIComponent(text) : tgLink(r.tg, r.phone) + '?text=' + encodeURIComponent(text);
+const canMsg = r => !!(r && (digits(r.phone) || tgNick(r.tg)));
+const msgBtns = (r, kind) => `<div class="two" style="gap:8px">${digits(r.phone) ? `<button class="btn ghost" data-act="sendMsg" data-id="${r.id}" data-k="${kind}" data-via="wa">${ICON.wa}WhatsApp</button>` : ''}${(tgNick(r.tg) || digits(r.phone)) ? `<button class="btn ghost" data-act="sendMsg" data-id="${r.id}" data-k="${kind}" data-via="tg">${ICON.tg}Telegram</button>` : ''}</div>`;
+function openMsg(id, kind, fresh) {
+  const r = S.records.find(x => x.id === id); if (!r) return;
+  const title = kind === 'remind' ? 'Напоминание' : (fresh ? 'Записано ✓' : 'Подтверждение');
+  openSheet(`${head(title)}
+    ${fresh ? `<div class="small muted" style="margin:-4px 0 10px">${esc(r.client)} · ${dayShort(r.date)}, ${esc(r.time)}. Отправить клиентке подтверждение с рекомендациями?</div>` : `<div class="small muted" style="margin:-4px 0 10px">${esc(r.client)} · ${dayShort(r.date)}, ${esc(r.time)}</div>`}
+    <div class="card msgprev">${esc(fillMsg(kind, r))}</div>
+    ${canMsg(r) ? msgBtns(r, kind) : `<div class="warn">У клиентки нет телефона и Telegram — добавьте их в записи, чтобы отправить сообщение.</div>`}
+    <div class="small muted" style="margin-top:10px">Откроется чат с клиенткой с готовым текстом — останется нажать «Отправить». Текст меняется во вкладке «Прайс» → «Сообщения клиенткам».</div>
+    ${fresh ? `<button class="btn soft wide" style="margin-top:12px" data-act="close">Не отправлять</button>` : ''}`);
+}
 const ICON = {
   plus: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   x: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -485,7 +518,13 @@ function renderPrice() {
     <button class="btn" data-act="newSvc">${ICON.plus}Услуга</button></div>${MEANDER}
     <div class="card" style="padding:14px 16px"><div class="between" style="align-items:center"><b style="font-size:14px">Рабочие часы</b><span class="small muted">для свободных окон</span></div>
     <div class="two" style="margin-top:10px"><div class="f" style="margin:0"><label for="wh-s">Начало</label><input class="in-t" id="wh-s" type="time" step="900" value="${esc(S.settings.work_start || '09:00')}"></div>
-    <div class="f" style="margin:0"><label for="wh-e">Конец</label><input class="in-t" id="wh-e" type="time" step="900" value="${esc(S.settings.work_end || '19:00')}"></div></div></div>`;
+    <div class="f" style="margin:0"><label for="wh-e">Конец</label><input class="in-t" id="wh-e" type="time" step="900" value="${esc(S.settings.work_end || '19:00')}"></div></div></div>
+    <details class="card msgset" style="padding:14px 16px;margin-top:12px"><summary><b style="font-size:14px">Сообщения клиенткам</b><span class="small muted">подтверждение и напоминание</span></summary>
+    <div class="small muted" style="margin:8px 0 4px">Подставляется само: {имя} {дата} {когда} {время} {услуга} {цена} {рекомендации}</div>
+    <div class="f"><label for="ms-t">Рекомендации перед заплетением</label><textarea class="in-t" id="ms-t" rows="5">${esc(msgT('msg_tips'))}</textarea></div>
+    <div class="f"><label for="ms-c">Сообщение при записи</label><textarea class="in-t" id="ms-c" rows="7">${esc(msgT('msg_confirm'))}</textarea><button class="link" data-act="resetMsg" data-v="ms-c" data-k="msg_confirm">вернуть как было</button></div>
+    <div class="f"><label for="ms-r">Напоминание накануне</label><textarea class="in-t" id="ms-r" rows="7">${esc(msgT('msg_remind'))}</textarea><button class="link" data-act="resetMsg" data-v="ms-r" data-k="msg_remind">вернуть как было</button></div>
+    <button class="btn wide" data-act="saveMsgs">Сохранить тексты</button></details>`;
   for (const g of groups) {
     html += `<div class="grp" style="margin-top:18px">${esc(g)}</div><div class="card lines" style="margin-top:6px">` +
       S.services.filter(s => (s.group || 'Услуги') === g).map(s => `<button class="li" data-act="svcEdit" data-v="${esc(s.name)}"><span style="flex:1;display:flex;flex-direction:column;gap:1px"><span style="font-size:14px;font-weight:600">${esc(s.name)}</span><span class="small muted">${+s.duration ? hm(+s.duration) : 'без времени'}</span></span><span style="font-size:14px;font-weight:600">${s.price ? fmt(s.price) : 'цена вручную'}</span></button>`).join('') + `</div>`;
@@ -536,6 +575,10 @@ function saveHours() {
   push('saveSettings', { work_start: a, work_end: b }); toast('Часы сохранены: ' + a + '–' + b);
 }
 
+function saveMsgs() {
+  const v = { msg_tips: $('#ms-t').value.trim(), msg_confirm: $('#ms-c').value.trim(), msg_remind: $('#ms-r').value.trim() };
+  Object.assign(S.settings, v); push('saveSettings', v); haptic(); toast('Тексты сохранены');
+}
 function renderWelcome() {
   $('nav').style.display = 'none';
   $('#main').innerHTML = `<div class="welcome"><div class="ava" style="width:84px;height:84px;border-radius:42px 42px 14px 14px;font-size:44px">M</div>
@@ -622,7 +665,7 @@ function saveRec() {
   const old = F.id && S.records.find(x => x.id === F.id);
   const rec = { id: F.id || uid(), date: F.date, time: F.time, duration: +F.duration || 60, client: F.client.trim(), phone: F.phone.trim(), tg: tgNick(F.tg), services: F.services.join(SEP), price: +F.price || 0, status: F.status || 'wait', note: F.note.trim(), created: old ? old.created : now, updated: now };
   upsert('records', rec, 'upsertRecord');
-  haptic(); ui.date = rec.date; ui.tab = 'today'; closeSheet(); toast(old ? 'Сохранено' : 'Записано · ' + dayShort(rec.date) + ', ' + rec.time);
+  haptic(); ui.date = rec.date; ui.tab = 'today'; closeSheet(); if (!old && canMsg(rec)) { openMsg(rec.id, 'confirm', true); return; } toast(old ? 'Сохранено' : 'Записано · ' + dayShort(rec.date) + ', ' + rec.time);
 }
 
 /* record actions */
@@ -638,6 +681,7 @@ function openRecActions(id) {
     <div class="lb small muted" style="font-weight:600;margin-bottom:6px">Статус</div>
     <div class="stat4">${Object.entries(STATUS).map(([k, l]) => `<button class="${r.status === k ? 'st-' + k : ''}" style="${r.status === k ? 'border-color:currentColor' : ''}" data-act="status" data-id="${r.id}" data-v="${k}">${l}</button>`).join('')}</div>
     ${contactBtns(r.phone, r.tg)}
+    ${canMsg(r) ? `<div class="two sec" style="margin-top:10px"><button class="btn soft" data-act="msg" data-id="${r.id}" data-k="confirm">✉️ Подтверждение</button><button class="btn soft" data-act="msg" data-id="${r.id}" data-k="remind">⏰ Напоминание</button></div>` : ''}
     <div class="two sec"><button class="btn soft" data-act="editRec" data-v="${r.id}">Изменить</button><button class="btn danger" data-act="delRec" data-v="${r.id}">Удалить</button></div>`);
 }
 
@@ -700,6 +744,10 @@ const A = {
   svc: (d, el) => { const i = F.services.indexOf(d.v); if (i >= 0) F.services.splice(i, 1); else F.services.push(d.v); el.classList.toggle('on'); F.priceManual = false; recalc(); $('#rf-pr').value = fmt(F.price); $('#rf-sum').textContent = sumLine(); const sel = $('#rf-du'); if (![...sel.options].some(o => +o.value === +F.duration)) sel.add(new Option(hm(F.duration), F.duration)); sel.value = F.duration; },
   pickClient: d => { const c = clients().find(x => x.key === d.v); if (!c) return; F.client = c.name; F.phone = c.phone || ''; F.tg = c.tg || ''; $('#rf-c').value = F.client; $('#rf-p').value = F.phone; $('#rf-tg').value = F.tg; $('#rf-s').innerHTML = c.note ? `<div class="small muted" style="padding:2px 4px">Заметка: ${esc(c.note)}</div>` : ''; },
   saveRec: () => saveRec(),
+  msg: d => openMsg(d.id, d.k),
+  sendMsg: d => { const r = S.records.find(x => x.id === d.id); if (!r) return; A.ext({ v: msgUrl(d.via, r, fillMsg(d.k, r)), tg: d.via === 'tg' ? '1' : '' }); },
+  saveMsgs: () => saveMsgs(),
+  resetMsg: d => { const el = $('#' + d.v); if (el) el.value = MSG_DEF[d.k]; },
   newExp: () => openExpense(null),
   exp: d => openExpense(d.v),
   cat: (d, el) => { E.category = d.v; [...$('#ef-c').children].forEach(b => b.classList.toggle('on', b === el)); },
@@ -752,7 +800,10 @@ function seedDemo() {
 /* ---------- start ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 render();
-if (CFG) { DEMO = false; if (Q.length) flush().then(refresh); else refresh(); }
+const DEEP = (() => { const h = new URLSearchParams(location.hash.slice(1)); return h.get('rec') ? { rec: h.get('rec'), act: h.get('do') || '' } : null; })();
+function openDeep() { if (!DEEP || DEEP.done) return; const r = S.records.find(x => x.id === DEEP.rec); if (!r) return; DEEP.done = true; ui.date = r.date; ui.tab = 'today'; render(); if (DEEP.act === 'remind') openMsg(r.id, 'remind'); else openRecActions(r.id); }
+openDeep();
+if (CFG) { DEMO = false; (Q.length ? flush().then(refresh) : refresh()).then(openDeep); }
 </script>
 </body>
 </html>

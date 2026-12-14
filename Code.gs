@@ -11,6 +11,8 @@ const TZ = 'Asia/Ho_Chi_Minh';
 const APP_PAGE = 'https://liliyaeva5259.github.io/craft-braids-journal/';   // адрес приложения на GitHub Pages
 const APP_NAME = 'Журнал · craft.braids';
 const SUMMARY_HOUR = 21;                          // во сколько слать итог дня
+const REMIND_BEFORE = 120;                        // за сколько минут до записи напомнить мастеру (меняется в «Настройках»: remind_before)
+const SETTING_ABOUT = { msg_tips: 'Рекомендации перед заплетением (для сообщений клиенткам)', msg_confirm: 'Сообщение клиентке при записи', msg_remind: 'Напоминание клиентке накануне', remind_before: 'За сколько минут до записи напоминать мастеру' };
 
 const P = PropertiesService.getScriptProperties();
 
@@ -292,14 +294,15 @@ function deleteService_(name) {
 function saveSettings_(d) {
   const sh = sheet_('settings');
   Object.keys(d).forEach(function (k) {
-    if (['work_start', 'work_end'].indexOf(k) < 0) return;
-    const v = String(d[k]);
-    if (!/^\d\d:\d\d$/.test(v)) throw new Error('bad time');
+    if (['work_start', 'work_end', 'msg_tips', 'msg_confirm', 'msg_remind', 'remind_before'].indexOf(k) < 0) return;
+    const v = String(d[k]).slice(0, 3000);
+    if ((k === 'work_start' || k === 'work_end') && !/^\d\d:\d\d$/.test(v)) throw new Error('bad time');
+    if (k === 'remind_before' && !/^\d{1,4}$/.test(v)) throw new Error('bad minutes');
     const n = sh.getLastRow() - 1;
     const keys = n > 0 ? sh.getRange(2, 1, n, 1).getValues().map(function (r) { return String(r[0]); }) : [];
     const i = keys.indexOf(k);
     if (i >= 0) sh.getRange(i + 2, 2).setValue(v);
-    else sh.getRange(sh.getLastRow() + 1, 1, 1, 3).setValues([[k, v, '']]);
+    else sh.getRange(sh.getLastRow() + 1, 1, 1, 3).setValues([[k, v, SETTING_ABOUT[k] || '']]);
   });
 }
 
@@ -341,6 +344,7 @@ function send_(chatId, html, withButton) {
 /** Каждые 5 минут: принимает «Старт» по личной ссылке, /today и /stop. */
 function pollBot() {
   if (!P.getProperty('BOT_TOKEN')) return;
+  try { remindUpcoming_(); } catch (e) { Logger.log(e); }
   const offset = Number(P.getProperty('TG_OFFSET') || 0);
   const upd = tg_('getUpdates', { offset: offset, timeout: 0, allowed_updates: ['message'] }).result;
   upd.forEach(function (u) {
@@ -351,13 +355,13 @@ function pollBot() {
     if (text === '/start ' + P.getProperty('START_CODE')) {
       if (!known) { list.push(id); setChats_(list); }
       tg_('setChatMenuButton', { chat_id: id, menu_button: { type: 'web_app', text: 'Журнал', web_app: { url: appUrl_() } } });
-      send_(id, '<b>Журнал подключён</b>\n\nКаждый вечер около ' + SUMMARY_HOUR + ':00 буду присылать итог дня и записи на завтра.\n\n' +
+      send_(id, '<b>Журнал подключён</b>\n\nКаждый вечер около ' + SUMMARY_HOUR + ':00 буду присылать итог дня и записи на завтра (с кнопками «Напомнить» клиенткам), а за 2 часа до каждой записи — напоминание вам.\n\n' +
         'Журнал открывается кнопкой ниже или кнопкой «Журнал» слева от поля ввода. ' +
         'Чтобы он был иконкой на телефоне, откройте его, нажмите ⋯ вверху и выберите «Добавить на главный экран».', true);
     } else if (!known) {
       send_(id, 'Это личный бот журнала. Чтобы подключиться, откройте ссылку, которую вам прислали.', false);
     } else if (text === '/today') {
-      send_(id, summaryText_(), true);
+      sendMarkup_(id, summaryText_(), summaryButtons_());
     } else if (text === '/stop') {
       setChats_(list.filter(function (x) { return x !== id; }));
       send_(id, 'Больше не присылаю итоги. Чтобы вернуть, откройте личную ссылку ещё раз.', false);
@@ -369,7 +373,52 @@ function dailySummary() {
   const list = chats_();
   if (!list.length) return;
   const text = summaryText_();
-  list.forEach(function (id) { try { send_(id, text, true); } catch (e) { Logger.log(e); } });
+  const markup = summaryButtons_();
+  list.forEach(function (id) { try { sendMarkup_(id, text, markup); } catch (e) { Logger.log(e); } });
+}
+
+/** Кнопки под итогом: «Открыть журнал» + «Напомнить …» для каждой завтрашней записи. */
+function summaryButtons_() {
+  const d1 = Utilities.formatDate(new Date(Date.now() + 864e5), TZ, 'yyyy-MM-dd');
+  const tom = readAll_('records').filter(function (r) { return r.date === d1 && r.status === 'wait' && (String(r.phone).replace(/\D/g, '') || r.tg); })
+    .sort(function (a, b) { return a.time < b.time ? -1 : 1; }).slice(0, 12);
+  const rows = [[{ text: 'Открыть журнал', web_app: { url: appUrl_() } }]];
+  tom.forEach(function (r) {
+    rows.push([{ text: '💬 Напомнить: ' + r.time + ' ' + String(r.client).slice(0, 24), web_app: { url: appUrl_() + '&rec=' + encodeURIComponent(r.id) + '&do=remind' } }]);
+  });
+  return { inline_keyboard: rows };
+}
+
+function sendMarkup_(chatId, html, markup) {
+  return tg_('sendMessage', { chat_id: chatId, text: html, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: markup });
+}
+
+/** Каждые 5 минут (из pollBot): напоминание мастеру за ~2 часа до записи. */
+function remindUpcoming_() {
+  const list = chats_();
+  if (!list.length) return;
+  const before = Number(readSettings_().remind_before) || REMIND_BEFORE;
+  const nowS = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+  const toMin = function (date, time) { const a = date.split('-').map(Number), b = String(time).split(':').map(Number); return Date.UTC(a[0], a[1] - 1, a[2], b[0], b[1] || 0) / 60000; };
+  const now = toMin(nowS.slice(0, 10), nowS.slice(11));
+  let sent = {};
+  try { sent = JSON.parse(P.getProperty('REM_SENT') || '{}'); } catch (e) {}
+  const today = nowS.slice(0, 10);
+  Object.keys(sent).forEach(function (k) { if (sent[k] < today) delete sent[k]; });
+  let changed = false;
+  readAll_('records').forEach(function (r) {
+    if (r.status !== 'wait' || !r.date || !r.time || sent[r.id]) return;
+    const left = toMin(r.date, r.time) - now;
+    if (left <= 0 || left > before) return;
+    const created = r.created ? new Date(r.created).getTime() : 0;
+    if (created && Date.now() - created < 15 * 60000) { sent[r.id] = r.date; changed = true; return; }   // только что записали — не дёргаем
+    const h = Math.floor(left / 60), m = left % 60;
+    const t = '⏰ <b>Через ' + (h ? h + ' ч ' : '') + (m ? m + ' мин' : '') + '</b>\n' + esc_(r.time) + '  ' + esc_(r.client) + ' — ' + esc_(String(r.services).split('; ').join(' + ') || 'без услуги') + (Number(r.price) ? '\n' + money_(r.price) + ' ₫' : '');
+    const kb = { inline_keyboard: [[{ text: 'Открыть запись', web_app: { url: appUrl_() + '&rec=' + encodeURIComponent(r.id) } }]] };
+    list.forEach(function (id) { try { sendMarkup_(id, t, kb); } catch (e) { Logger.log(e); } });
+    sent[r.id] = r.date; changed = true;
+  });
+  if (changed) P.setProperty('REM_SENT', JSON.stringify(sent));
 }
 
 function summaryText_() {
