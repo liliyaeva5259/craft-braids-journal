@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#E8DAC6">
+<meta name="theme-color" content="#F7F1E8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -18,8 +18,9 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{
-  color-scheme:light; --bg:#E8DAC6; --card:#F7F0E6; --blue:#5A3B28; --blue2:#472E1F; --on:#F8F2EA; --head:#4A2F1F; --blush:#DCC8AD; --rose:#C4A985; --rose-d:#6B4A33; --neg:#9E3D2E;
-  --text:#3E3025; --muted:#6F5A47; --line:#E3D3BD; --soft:#E3D2BC;
+  color-scheme:light; --bg:#F7F1E8; --card:#FFFFFF; --blue:#56664A; --blue2:#46543C; --on:#FFFFFF; --head:#3A3029; --blush:#E4EADB; --rose:#B8925A; --rose-d:#56664A; --neg:#9E5034;
+  --terra:#9E5034; --terra2:#84422B; --linen:#EFE6D8;
+  --text:#3A3029; --muted:#6B5E52; --line:#E2D7C6; --soft:#EFE6D8;
   --serif:'Cormorant Garamond', Georgia, 'Times New Roman', serif;
   --sans:Manrope, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
@@ -34,16 +35,16 @@ main{padding:calc(18px + env(safe-area-inset-top)) 18px calc(96px + env(safe-are
 .eyebrow{white-space:nowrap;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:8px}
 h1{margin:2px 0 0;font-family:var(--serif);font-weight:500;font-size:34px;line-height:1.05;color:var(--head);letter-spacing:.5px}
 h2{margin:0;font-family:var(--serif);font-weight:500;font-size:22px;color:var(--head);text-transform:uppercase;letter-spacing:3px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 16px;border-radius:22px;border:0;background:var(--blue);color:var(--on);font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 16px;border-radius:22px;border:0;background:var(--terra);color:var(--on);font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap}
 .btn:active{transform:scale(.97)}
 .btn.ghost{background:var(--card);color:var(--blue)}
 .btn.soft{background:var(--blush);color:var(--blue)}
-.btn.danger{background:#F3E2DE;color:#8E3B30}
+.btn.danger{background:#F6E6DF;color:#9E5034}
 .btn.wide{width:100%;height:52px;border-radius:26px;font-size:15px;font-weight:700}
 .link{background:none;border:0;color:var(--blue);font-weight:700;font-size:13px;padding:8px 0}
 .meander{display:block;width:100%;height:10px;margin:14px 0}
 .card{background:var(--card);border-radius:18px}
-.hero{background:#5A3B28;color:#F8F2EA;border:1px solid #4A2F1F;border-radius:22px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.hero{background:#56664A;color:#FFFFFF;border:1px solid #4A5840;border-radius:22px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
 .hero .lbl{font-size:13px;color:var(--soft)}
 .hero .big{font-family:var(--serif);font-size:40px;font-weight:600;line-height:1;white-space:nowrap}
 .hero .mini{flex:1;background:rgba(255,255,255,.1);border-radius:14px;padding:8px 12px;display:flex;flex-direction:column;gap:2px}
@@ -75,8 +76,8 @@ h2{margin:0;font-family:var(--serif);font-weight:500;font-size:22px;color:var(--
 .rec.off{opacity:.55}
 .rec.off .nm{text-decoration:line-through}
 .pill{font-size:10px;font-weight:700;padding:2px 8px;border-radius:8px}
-.st-wait{background:#EFE2CF;color:#5A3B28}
-.st-done{background:#E1EEE3;color:#2D5E3A}
+.st-wait{background:#EFE6D8;color:#6B5E52}
+.st-done{background:#E4EADB;color:#4A6B3E}
 .st-cancel{background:#ECE9E6;color:#5F5852}
 .st-noshow{background:#F5E5CF;color:#7A4A12}
 .free{display:flex;gap:12px;align-items:center;border:1.5px dashed var(--rose);border-radius:16px;padding:0 14px;height:48px;background:transparent;width:100%;text-align:left}
@@ -112,7 +113,7 @@ textarea.in-t{height:72px;padding:12px 14px;resize:none}
 .chip{min-height:38px;padding:6px 12px;border-radius:19px;border:1.5px solid var(--line);background:var(--card);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px;text-align:left}
 .chip small{font-weight:500;color:var(--muted);font-size:11px}
 .chip.on{background:var(--blue);border-color:var(--blue);color:var(--on)}
-.chip.on small{color:#E3D2BC}
+.chip.on small{color:#E4EADB}
 .sugg{display:flex;flex-direction:column;gap:6px}
 .sugg button{background:var(--card);border:0;border-radius:14px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;text-align:left;gap:8px}
 .sugg b{font-size:14px}
@@ -132,18 +133,18 @@ textarea.in-t{height:72px;padding:12px 14px;resize:none}
 .chart{display:flex;gap:10px;align-items:flex-end;height:110px;padding-top:6px}
 .chart .b{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;justify-content:flex-end;height:100%}
 .chart .bar{width:100%;border-radius:8px 8px 4px 4px;background:var(--blue);min-height:3px}
-.chart .bar.f{background:#DCC8AD}
+.chart .bar.f{background:#E4EADB}
 .chart .v{font-size:10px;font-weight:700;color:var(--blue)}
 .chart-l{display:flex;gap:10px}
 .chart-l span{flex:1;text-align:center;font-size:10px;color:var(--muted)}
 .lines{padding:2px 14px}
-.lines .li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #F1E7DF;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left}
+.lines .li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #EFE6D8;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left}
 .lines .li:last-child{border-bottom:0}
 .dot{width:8px;height:8px;border-radius:4px;flex-shrink:0}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .cal .h{font-size:11px;color:var(--muted);text-align:center;font-weight:600;padding:4px 0}
 .cal button{aspect-ratio:1/1.12;border-radius:12px;border:1.5px solid transparent;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0}
-.cal button.o{background:transparent;color:#A8927A}
+.cal button.o{background:transparent;color:#A89C8E}
 .cal button.today{border-color:var(--blue)}
 .cal .n{font-size:15px;font-weight:600}
 .cal .cnt{font-size:9px;font-weight:700;color:var(--on);background:var(--blue);border-radius:7px;padding:0 5px;min-width:14px;height:14px;line-height:14px}
@@ -151,7 +152,7 @@ textarea.in-t{height:72px;padding:12px 14px;resize:none}
 .search{position:relative}
 .client{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--card);border-radius:16px;border:0;width:100%;text-align:left}
 .ava{width:42px;height:42px;border-radius:21px 21px 8px 8px;background:var(--blush);color:var(--blue);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-weight:700;font-size:20px;flex-shrink:0}
-.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#4A2F1F;color:#F8F2EA;font-size:13px;font-weight:600;padding:10px 16px;border-radius:20px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#3A3029;color:#FFFFFF;font-size:13px;font-weight:600;padding:10px 16px;border-radius:20px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1}
 .hint{background:var(--card);border-radius:16px;padding:12px 14px;font-size:13px;display:flex;gap:10px;align-items:flex-start;margin-top:12px}
 .welcome{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;gap:14px}
@@ -211,7 +212,7 @@ const ICON = {
   tg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4L3 11l6 2 2 6 3-4 5 4z"/><path d="M9 13l12-9"/></svg>',
   phone: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
 };
-const MEANDER = '<div class="meander" style="height:1px;background:#B8976B"></div>';
+const MEANDER = '<div class="meander" style="height:1px;background:#B8925A"></div>';
 
 /* ---------- default price list (also in the Google sheet) ---------- */
 const DEFAULT_SERVICES = [
@@ -244,7 +245,7 @@ const DEFAULT_SERVICES = [
   ['Сфинкс', 'Сфинкс 13–16 брейдов', 5500000, 300],
 ].map(([group, name, price, duration]) => ({ group, name, price, duration }));
 const EXP_CATS = ['Аренда', 'Материалы', 'Расходники', 'Обучение', 'Реклама', 'Прочее'];
-const CAT_COLOR = { 'Аренда': '#5A3B28', 'Материалы': '#C99A9A', 'Расходники': '#D9A8A0', 'Обучение': '#C9A27E', 'Реклама': '#B08AB8', 'Прочее': '#9A9AA8' };
+const CAT_COLOR = { 'Аренда': '#56664A', 'Материалы': '#C99A9A', 'Расходники': '#D9A8A0', 'Обучение': '#C9A27E', 'Реклама': '#B08AB8', 'Прочее': '#9A9AA8' };
 
 /* ---------- config & storage ---------- */
 const LS = {
@@ -268,7 +269,7 @@ let ui = { tab: 'today', date: today(), cal: today().slice(0, 7), mode: 'month',
 /* ---------- telegram ---------- */
 const TG = window.Telegram && window.Telegram.WebApp;
 const inTG = !!(TG && TG.initData);
-if (inTG) { try { TG.ready(); TG.expand(); TG.setHeaderColor('#E8DAC6'); TG.setBackgroundColor('#E8DAC6'); } catch (e) {} }
+if (inTG) { try { TG.ready(); TG.expand(); TG.setHeaderColor('#F7F1E8'); TG.setBackgroundColor('#F7F1E8'); } catch (e) {} }
 const haptic = () => { try { TG && TG.HapticFeedback && TG.HapticFeedback.impactOccurred('light'); } catch (e) {} };
 
 /* ---------- sync ---------- */
