@@ -12,7 +12,7 @@ const APP_PAGE = 'https://liliyaeva5259.github.io/craft-braids-journal/';   // �
 const APP_NAME = 'Журнал · craft.braids';
 const SUMMARY_HOUR = 21;                          // во сколько слать итог дня
 const REMIND_BEFORE = 120;                        // за сколько минут до записи напомнить мастеру (меняется в «Настройках»: remind_before)
-const SETTING_ABOUT = { msg_tips: 'Рекомендации перед заплетением (для сообщений клиенткам)', msg_confirm: 'Сообщение клиентке при записи', msg_remind: 'Напоминание клиентке накануне', remind_before: 'За сколько минут до записи напоминать мастеру' };
+const SETTING_ABOUT = { msg_tips: 'Рекомендации перед заплетением (для сообщений клиенткам)', msg_confirm: 'Сообщение клиентке при записи', msg_remind: 'Напоминание клиентке накануне', remind_before: 'За сколько минут до записи напоминать мастеру', usd_rate: 'Курс доллара для доходов в $ (сколько ₫ за 1 $)' };
 
 const P = PropertiesService.getScriptProperties();
 
@@ -21,6 +21,8 @@ const SHEETS = {
               titles: ['id', 'Дата', 'Время', 'Минут', 'Клиентка', 'Телефон', 'Услуги', 'Цена', 'Статус', 'Заметка', 'Создано', 'Изменено', 'Telegram'] },
   expenses: { name: 'Расходы',   cols: ['id', 'date', 'name', 'category', 'amount', 'created'],
               titles: ['id', 'Дата', 'Что', 'Категория', 'Сумма', 'Создано'] },
+  incomes:  { name: 'Доходы',    cols: ['id', 'date', 'name', 'category', 'amount', 'usd', 'note', 'created'],
+              titles: ['id', 'Дата', 'Что', 'Категория', 'Сумма ₫', 'Сумма $', 'Заметка', 'Создано'] },
   services: { name: 'Прайс',     cols: ['group', 'name', 'price', 'duration'],
               titles: ['Раздел', 'Услуга', 'Цена', 'Минут'] },
   settings: { name: 'Настройки', cols: ['key', 'value', 'about'],
@@ -145,11 +147,13 @@ function doPost(e) {
 function handle_(action, d) {
   switch (action) {
     case 'load':
-      return { records: readAll_('records'), expenses: readAll_('expenses'), services: readAll_('services'), settings: readSettings_() };
+      return { records: readAll_('records'), expenses: readAll_('expenses'), incomes: readAll_('incomes'), services: readAll_('services'), settings: readSettings_() };
     case 'upsertRecord': upsert_('records', d); return {};
     case 'deleteRecord': del_('records', d.id); return {};
     case 'upsertExpense': upsert_('expenses', d); return {};
     case 'deleteExpense': del_('expenses', d.id); return {};
+    case 'upsertIncome': upsert_('incomes', d); return {};
+    case 'deleteIncome': del_('incomes', d.id); return {};
     case 'upsertService': upsertService_(d); return { services: readAll_('services') };
     case 'deleteService': deleteService_(d.name); return { services: readAll_('services') };
     case 'saveSettings': saveSettings_(d); return { settings: readSettings_() };
@@ -188,6 +192,13 @@ function ensureSheet_(ss, key) {
     sh.hideColumns(1);
     sh.setColumnWidth(3, 220);
   }
+  if (key === 'incomes') {
+    sh.getRange('A:B').setNumberFormat('@');
+    sh.getRange('E:E').setNumberFormat('#,##0');
+    sh.getRange('H:H').setNumberFormat('@');
+    sh.hideColumns(1);
+    sh.setColumnWidth(3, 220); sh.setColumnWidth(7, 220);
+  }
   if (key === 'services') sh.setColumnWidth(2, 260);
   if (key === 'settings') { sh.getRange('B:B').setNumberFormat('@'); sh.setColumnWidth(3, 320); }
   return sh;
@@ -209,6 +220,7 @@ function cell_(v, col) {
   }
   if (col === 'time' && typeof v === 'string' && /^\d:\d\d$/.test(v)) return '0' + v;
   if (['price', 'duration', 'amount'].indexOf(col) >= 0) return Number(String(v).replace(/[^\d]/g, '')) || 0;
+  if (col === 'usd') return Number(String(v).replace(',', '.').replace(/[^\d.]/g, '')) || 0;
   if (col === 'status') return STATUS_KEY[v] || v || 'wait';
   return v === null || v === undefined ? '' : String(v);
 }
@@ -231,7 +243,7 @@ function toRow_(key, d) {
   return SHEETS[key].cols.map(function (c) {
     if (c === 'status') return STATUS_RU[d.status] || 'Ждём';
     const v = d[c];
-    if (['price', 'duration', 'amount'].indexOf(c) >= 0) return Number(v) || 0;
+    if (['price', 'duration', 'amount', 'usd'].indexOf(c) >= 0) return Number(v) || 0;
     return v === undefined || v === null ? '' : String(v);
   });
 }
@@ -294,10 +306,11 @@ function deleteService_(name) {
 function saveSettings_(d) {
   const sh = sheet_('settings');
   Object.keys(d).forEach(function (k) {
-    if (['work_start', 'work_end', 'msg_tips', 'msg_confirm', 'msg_remind', 'remind_before'].indexOf(k) < 0) return;
+    if (['work_start', 'work_end', 'msg_tips', 'msg_confirm', 'msg_remind', 'remind_before', 'usd_rate'].indexOf(k) < 0) return;
     const v = String(d[k]).slice(0, 3000);
     if ((k === 'work_start' || k === 'work_end') && !/^\d\d:\d\d$/.test(v)) throw new Error('bad time');
     if (k === 'remind_before' && !/^\d{1,4}$/.test(v)) throw new Error('bad minutes');
+    if (k === 'usd_rate' && !/^\d{3,6}$/.test(v)) throw new Error('bad rate');
     const n = sh.getLastRow() - 1;
     const keys = n > 0 ? sh.getRange(2, 1, n, 1).getValues().map(function (r) { return String(r[0]); }) : [];
     const i = keys.indexOf(k);
@@ -424,7 +437,7 @@ function summaryText_() {
   const now = new Date();
   const d0 = Utilities.formatDate(now, TZ, 'yyyy-MM-dd');
   const d1 = Utilities.formatDate(new Date(now.getTime() + 864e5), TZ, 'yyyy-MM-dd');
-  const recs = readAll_('records'), exps = readAll_('expenses');
+  const recs = readAll_('records'), exps = readAll_('expenses'), incs = readAll_('incomes');
   const act = function (r) { return r.status !== 'cancel' && r.status !== 'noshow'; };
   const sum = function (a, f) { return a.reduce(function (s, x) { return s + (Number(f(x)) || 0); }, 0); };
   const byTime = function (a, b) { return a.time < b.time ? -1 : 1; };
@@ -433,20 +446,23 @@ function summaryText_() {
   const todayAct = today.filter(act);
   const rev = sum(todayAct, function (r) { return r.price; });
   const exp = sum(exps.filter(function (e) { return e.date === d0; }), function (e) { return e.amount; });
+  const inc = sum(incs.filter(function (e) { return e.date === d0; }), function (e) { return e.amount; });
   const lost = today.length - todayAct.length;
   const month = d0.slice(0, 7);
   const monthRev = sum(recs.filter(function (r) { return r.date.slice(0, 7) === month && r.date <= d0 && act(r); }), function (r) { return r.price; });
   const monthExp = sum(exps.filter(function (e) { return e.date.slice(0, 7) === month && e.date <= d0; }), function (e) { return e.amount; });
+  const monthInc = sum(incs.filter(function (e) { return e.date.slice(0, 7) === month && e.date <= d0; }), function (e) { return e.amount; });
 
   let t = '<b>Итог дня · ' + dayRu_(d0) + '</b>\n';
-  if (!today.length) t += 'Сегодня записей не было.\n';
+  if (!today.length && !inc) t += 'Сегодня записей не было.\n';
   else {
-    t += 'Клиенток: ' + todayAct.length + (lost ? ' (отмен и неявок: ' + lost + ')' : '') + '\n';
+    if (today.length) t += 'Клиенток: ' + todayAct.length + (lost ? ' (отмен и неявок: ' + lost + ')' : '') + '\n';
     t += 'Выручка: <b>' + money_(rev) + ' ₫</b>\n';
+    if (inc) t += 'Доп. доходы (материал, наборы): +' + money_(inc) + ' ₫\n';
     if (exp) t += 'Расходы: −' + money_(exp) + ' ₫\n';
-    t += 'Чистыми: <b>' + money_(rev - exp) + ' ₫</b>\n';
+    t += 'Чистыми: <b>' + money_(rev + inc - exp) + ' ₫</b>\n';
   }
-  t += '\nС начала месяца: ' + money_(monthRev) + ' ₫' + (monthExp ? ', чистыми ' + money_(monthRev - monthExp) + ' ₫' : '') + '\n';
+  t += '\nС начала месяца: ' + money_(monthRev + monthInc) + ' ₫' + (monthInc ? ' (из них доп. доходы ' + money_(monthInc) + ' ₫)' : '') + (monthExp ? ', чистыми ' + money_(monthRev + monthInc - monthExp) + ' ₫' : '') + '\n';
 
   const tom = recs.filter(function (r) { return r.date === d1 && act(r); }).sort(byTime);
   t += '\n<b>Завтра · ' + dayRu_(d1) + '</b>\n';

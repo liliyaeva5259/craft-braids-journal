@@ -17,6 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
+[hidden]{display:none!important}
 :root{
   color-scheme:light; --bg:#F7F1E8; --card:#FFFFFF; --blue:#56664A; --blue2:#46543C; --on:#FFFFFF; --head:#3A3029; --blush:#E4EADB; --rose:#B8925A; --rose-d:#56664A; --neg:#9E5034;
   --terra:#9E5034; --terra2:#84422B; --linen:#EFE6D8;
@@ -277,6 +278,8 @@ const DEFAULT_SERVICES = [
   ['Сфинкс', 'Сфинкс 10–12 брейдов', 5000000, 270],
   ['Сфинкс', 'Сфинкс 13–16 брейдов', 5500000, 300],
 ].map(([group, name, price, duration]) => ({ group, name, price, duration }));
+const INC_CATS = ['Продажа материала', 'Набор за границу', 'Другое'];
+const INC_COLOR = { 'Продажа материала': '#B8925A', 'Набор за границу': '#56664A', 'Другое': '#9A9AA8' };
 const EXP_CATS = ['Аренда', 'Материалы', 'Расходники', 'Обучение', 'Реклама', 'Прочее'];
 const CAT_COLOR = { 'Аренда': '#56664A', 'Материалы': '#C99A9A', 'Расходники': '#D9A8A0', 'Обучение': '#C9A27E', 'Реклама': '#B08AB8', 'Прочее': '#9A9AA8' };
 
@@ -293,7 +296,7 @@ function readCfg() {
 let CFG = readCfg();
 let DEMO = !CFG && LS.get('cb_demo', false);
 const CK = () => DEMO ? 'cb_demo_data' : 'cb_cache';
-let S = Object.assign({ records: [], expenses: [], services: DEFAULT_SERVICES, settings: { work_start: '09:00', work_end: '19:00' } }, LS.get(CK(), {}));
+let S = Object.assign({ records: [], expenses: [], incomes: [], services: DEFAULT_SERVICES, settings: { work_start: '09:00', work_end: '19:00' } }, LS.get(CK(), {}));
 let Q = DEMO ? [] : LS.get('cb_queue', []);
 const saveCache = () => LS.set(CK(), S);
 const saveQ = () => LS.set('cb_queue', Q);
@@ -334,7 +337,7 @@ async function refresh() {
   try {
     setSync('busy');
     const j = await api('load');
-    S.records = j.records || []; S.expenses = j.expenses || [];
+    S.records = j.records || []; S.expenses = j.expenses || []; S.incomes = j.incomes || [];
     if (j.services && j.services.length) S.services = j.services;
     S.settings = Object.assign({}, S.settings, j.settings || {});
     saveCache(); setSync('ok'); if (!$('#ov').classList.contains('on')) render();
@@ -353,6 +356,7 @@ function remove(list, id, action) { S[list] = S[list].filter(x => x.id !== id); 
 const recsOn = d => S.records.filter(r => r.date === d).sort((a, b) => tmin(a.time) - tmin(b.time));
 const revOn = d => recsOn(d).filter(active).reduce((s, r) => s + (+r.price || 0), 0);
 const expIn = (a, b) => S.expenses.filter(e => e.date >= a && e.date <= b);
+const incIn = (a, b) => (S.incomes || []).filter(e => e.date >= a && e.date <= b);
 const recIn = (a, b) => S.records.filter(r => r.date >= a && r.date <= b && active(r));
 const sum = (xs, f) => xs.reduce((s, x) => s + (+f(x) || 0), 0);
 function windowsOn(d) {
@@ -405,7 +409,7 @@ const eyebrow = t => `<div class="eyebrow">${esc(t)} <span id="sync" class="sync
 function renderToday() {
   const d = ui.date, t = today(), dd = parseD(d);
   const recs = recsOn(d), act = recs.filter(active), wins = windowsOn(d);
-  const rev = sum(act, r => r.price), exp = sum(expIn(d, d), e => e.amount);
+  const rev = sum(act, r => r.price), exp = sum(expIn(d, d), e => e.amount), inc = sum(incIn(d, d), e => e.amount);
   const mon = monday(d);
   const week = [...Array(7)].map((_, i) => addDays(mon, i));
   const items = [...recs.map(r => ({ k: 'r', t: tmin(r.time), r })), ...wins.map(w => ({ k: 'w', t: w.from, w }))].sort((a, b) => a.t - b.t || (a.k === 'w' ? 1 : -1));
@@ -416,8 +420,8 @@ function renderToday() {
   html += MEANDER;
   html += `<div class="hero"><div class="between"><span class="lbl">Выручка ${dayLabel ? 'за ' + dayLabel : 'за день'}</span><span class="lbl small">${act.length} ${plural(act.length, 'запись', 'записи', 'записей')}${wins.length ? ' · ' + wins.length + ' ' + plural(wins.length, 'окно', 'окна', 'окон') : ''}</span></div>
     <div class="big">${fmt(rev)} ₫</div>
-    <div class="row"><button class="mini" data-act="newExp" style="border:0;text-align:left;color:inherit;font:inherit"><span>Расходы · добавить +</span><span>${exp ? '−' + fmt(exp) : '0'}</span></button>
-    <div class="mini"><span>Чистыми</span><span>${fmt(rev - exp)}</span></div></div></div>`;
+    <div class="row"><button class="mini" data-act="newInc" style="border:0;text-align:left;color:inherit;font:inherit"><span>Доп. доход +</span><span>${inc ? '+' + fmt(inc) : '0'}</span></button><button class="mini" data-act="newExp" style="border:0;text-align:left;color:inherit;font:inherit"><span>Расход +</span><span>${exp ? '−' + fmt(exp) : '0'}</span></button>
+    <div class="mini"><span>Чистыми</span><span>${fmt(rev + inc - exp)}</span></div></div></div>`;
   html += `<div class="week sec"><button class="arrow" data-act="week" data-v="-7" aria-label="Предыдущая неделя">${ICON.l}</button>` +
     week.map(w => { const n = recsOn(w).filter(active).length; const wd = parseD(w); return `<button class="day ${w === d ? 'sel' : ''} ${w === t ? 'today' : ''}" data-act="pick" data-v="${w}"><span class="w">${WD[wd.getDay()]}</span><span class="n">${wd.getDate()}</span><span class="c">${n ? n + ' зап.' : ''}</span></button>`; }).join('') +
     `<button class="arrow" data-act="week" data-v="7" aria-label="Следующая неделя">${ICON.r}</button></div>`;
@@ -482,7 +486,8 @@ function moneyRange() {
 function renderMoney() {
   const [a, b] = moneyRange(), t = today();
   const recs = recIn(a, b), exps = expIn(a, b).sort((x, y) => y.date.localeCompare(x.date));
-  const rev = sum(recs, r => r.price), exp = sum(exps, e => e.amount);
+  const incs = incIn(a, b).sort((x, y) => y.date.localeCompare(x.date));
+  const rev = sum(recs, r => r.price), exp = sum(exps, e => e.amount), inc = sum(incs, e => e.amount);
   const done = recs.filter(r => r.date <= t);
   const avg = done.length ? sum(done, r => r.price) / done.length : 0;
   const title = ui.mode === 'month' ? MN[parseD(a).getMonth()] : dayLong(a).replace(/ \S+$/, '') + '–' + dayLong(b);
@@ -497,13 +502,17 @@ function renderMoney() {
   let html = `<div class="top"><div>${eyebrow('деньги')}<h1>${title}</h1></div>
     <div class="seg"><button class="${ui.mode === 'week' ? 'on' : ''}" data-act="mode" data-v="week">Неделя</button><button class="${ui.mode === 'month' ? 'on' : ''}" data-act="mode" data-v="month">Месяц</button></div></div>
     <div class="between" style="margin-top:6px"><button class="link" data-act="period" data-v="-1">← раньше</button>${(t >= a && t <= b) ? '' : '<button class="link" data-act="period" data-v="0">сейчас</button>'}<button class="link" data-act="period" data-v="1">позже →</button></div>
-    <div class="kpi"><div class="card"><span class="small muted">Выручка</span><span class="v">${fmt(rev)}</span></div><div class="card"><span class="small muted">Расходы</span><span class="v" style="color:var(--neg)">${exp ? '−' : ''}${fmt(exp)}</span></div>
-    <div class="hero" style="grid-column:span 2;flex-direction:row;justify-content:space-between;align-items:center"><div style="display:flex;flex-direction:column;gap:2px"><span class="lbl">Чистая прибыль</span><span class="big" style="font-size:30px">${fmt(rev - exp)} ₫</span></div>
+    <div class="kpi"><div class="card"><span class="small muted">Выручка (записи)</span><span class="v">${fmt(rev)}</span></div><div class="card"><span class="small muted">Доп. доходы</span><span class="v" style="color:var(--sage,#56664A)">${inc ? '+' : ''}${fmt(inc)}</span></div><div class="card" style="grid-column:span 2"><span class="small muted">Расходы</span><span class="v" style="color:var(--neg)">${exp ? '−' : ''}${fmt(exp)}</span></div>
+    <div class="hero" style="grid-column:span 2;flex-direction:row;justify-content:space-between;align-items:center"><div style="display:flex;flex-direction:column;gap:2px"><span class="lbl">Чистая прибыль</span><span class="big" style="font-size:30px">${fmt(rev + inc - exp)} ₫</span></div>
     <span class="lbl small" style="text-align:right">${recs.length} ${plural(recs.length, 'визит', 'визита', 'визитов')}<br>средний чек ${fmt(Math.round(avg / 1000) * 1000)}</span></div></div>
     <div class="card sec" style="padding:14px 16px"><div class="small muted" style="font-weight:600">Выручка по ${ui.mode === 'week' ? 'дням' : 'неделям'}, млн ₫${buckets.some(k => k.fut) ? ' · светлые — будущие записи' : ''}</div>
     <div class="chart">${buckets.map(k => `<div class="b"><span class="v">${k.v ? (k.v / 1e6).toFixed(1).replace('.', ',') : ''}</span><div class="bar ${k.fut ? 'f' : ''}" style="height:${Math.round(k.v / max * 78)}px"></div></div>`).join('')}</div>
     <div class="chart-l">${buckets.map(k => `<span>${k.l}</span>`).join('')}</div></div>`;
   if (top.length) html += `<div class="card sec lines">${top.map(([n, c]) => `<div class="li"><span class="dot" style="background:var(--rose)"></span><span style="flex:1;font-size:13px">${esc(n)}</span><span class="small muted">${c}×</span></div>`).join('')}</div>`;
+  html += `<div class="between sec"><h2>Доп. доходы</h2><button class="link" data-act="newInc">+ добавить</button></div>`;
+  html += incs.length ? `<div class="card lines" style="margin-top:8px">${incs.map(e => `<button class="li" data-act="inc" data-v="${e.id}"><span class="dot" style="background:${INC_COLOR[e.category] || '#9A9AA8'}"></span>
+    <span style="flex:1;display:flex;flex-direction:column"><span style="font-size:13px;font-weight:600">${esc(e.name)}</span><span class="small muted">${esc(e.category)} · ${dayShort(e.date)}${e.usd ? ' · $' + esc(e.usd) : ''}</span></span><span style="font-size:13px;font-weight:600">+${fmt(e.amount)}</span></button>`).join('')}</div>`
+    : `<div class="empty">Продажи материала и наборов за границу — сюда</div>`;
   html += `<div class="between sec"><h2>Расходы</h2><button class="link" data-act="newExp">+ добавить</button></div>`;
   html += exps.length ? `<div class="card lines" style="margin-top:8px">${exps.map(e => `<button class="li" data-act="exp" data-v="${e.id}"><span class="dot" style="background:${CAT_COLOR[e.category] || '#9A9AA8'}"></span>
     <span style="flex:1;display:flex;flex-direction:column"><span style="font-size:13px;font-weight:600">${esc(e.name)}</span><span class="small muted">${esc(e.category)} · ${dayShort(e.date)}</span></span><span style="font-size:13px;font-weight:600">${fmt(e.amount)}</span></button>`).join('')}</div>`
@@ -713,6 +722,45 @@ function saveExp() {
   upsert('expenses', item, 'upsertExpense'); haptic(); closeSheet(); toast('Расход сохранён');
 }
 
+/* income form */
+let IN = null;
+function openIncome(id) {
+  const x = id && (S.incomes || []).find(e => e.id === id);
+  IN = x ? Object.assign({}, x) : { id: null, date: ui.tab === 'today' ? ui.date : today(), name: '', category: 'Набор за границу', amount: 0, usd: 0, note: '' };
+  IN.cur = IN.usd ? 'usd' : 'vnd';
+  const rate = +S.settings.usd_rate || 26000;
+  const names = [...new Set((S.incomes || []).map(e => e.name))].slice(-30);
+  openSheet(`${head(x ? 'Доход' : 'Новый доход')}
+    <div class="f"><span class="lb">Что это</span><div class="chips" id="if-c">${INC_CATS.map(c => `<button class="chip ${IN.category === c ? 'on' : ''}" data-act="icat" data-v="${c}">${c}</button>`).join('')}</div></div>
+    <div class="f"><label for="if-n">Описание</label><input class="in-t" id="if-n" list="if-l" value="${esc(IN.name)}" placeholder="Набор Forest Fairy → США, канекалон 10 пачек…" autocomplete="off"><datalist id="if-l">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
+    <div class="f"><span class="lb">Валюта</span><div class="chips" id="if-cur"><button class="chip ${IN.cur === 'vnd' ? 'on' : ''}" data-act="icur" data-v="vnd">₫ донги</button><button class="chip ${IN.cur === 'usd' ? 'on' : ''}" data-act="icur" data-v="usd">$ доллары</button></div></div>
+    <div class="two"><div class="f"><label for="if-a" id="if-al">${IN.cur === 'usd' ? 'Сумма, $' : 'Сумма, ₫'}</label><input class="in-t" id="if-a" inputmode="decimal" value="${IN.cur === 'usd' ? (IN.usd || '') : (IN.amount ? fmt(IN.amount) : '')}" placeholder="0"></div>
+    <div class="f"><label for="if-d">Дата</label><input class="in-t" id="if-d" type="date" value="${esc(IN.date)}"></div></div>
+    <div class="f" id="if-rbox" ${IN.cur === 'usd' ? '' : 'hidden'}><label for="if-r">Курс: 1 $ = ? ₫</label><input class="in-t" id="if-r" inputmode="numeric" value="${fmt(rate)}"><span class="small muted" id="if-eq"></span></div>
+    <div class="f"><label for="if-no">Заметка</label><input class="in-t" id="if-no" value="${esc(IN.note || '')}" placeholder="Кому, трек-номер, способ оплаты…"></div>
+    <button class="btn wide" data-act="saveInc">Сохранить</button>
+    ${x ? `<button class="btn danger wide" style="margin-top:8px" data-act="delInc" data-v="${x.id}">Удалить</button>` : ''}`);
+  $('#if-n').addEventListener('input', e => IN.name = e.target.value);
+  $('#if-no').addEventListener('input', e => IN.note = e.target.value);
+  $('#if-d').addEventListener('change', e => IN.date = e.target.value);
+  const a = $('#if-a'), r = $('#if-r');
+  const upd = () => { const rt = +digits(r.value) || rate; if (IN.cur === 'usd') { IN.usd = +String(a.value).replace(',', '.').replace(/[^\d.]/g, '') || 0; IN.amount = Math.round(IN.usd * rt); $('#if-eq').textContent = IN.usd ? '= ' + fmt(IN.amount) + ' ₫' : ''; } else { IN.usd = 0; IN.amount = +digits(a.value); } };
+  a.addEventListener('input', upd); r.addEventListener('input', upd);
+  a.addEventListener('blur', () => { if (IN.cur === 'vnd') a.value = IN.amount ? fmt(IN.amount) : ''; });
+  IN._upd = upd; upd();
+  if (!x) setTimeout(() => { const el = $('#if-n'); if (el) el.focus(); }, 250);
+}
+function saveInc() {
+  IN._upd && IN._upd();
+  if (!IN.name.trim()) { toast('Впишите, что продали'); return; }
+  if (!IN.amount) { toast('Впишите сумму'); return; }
+  if (IN.cur === 'usd') { const rt = +digits($('#if-r').value); if (rt && rt !== +S.settings.usd_rate) { S.settings.usd_rate = String(rt); push('saveSettings', { usd_rate: String(rt) }); } }
+  const now = new Date().toISOString();
+  const item = { id: IN.id || uid(), date: IN.date || today(), name: IN.name.trim(), category: IN.category, amount: +IN.amount, usd: +IN.usd || 0, note: (IN.note || '').trim(), created: IN.created || now };
+  S.incomes = S.incomes || [];
+  upsert('incomes', item, 'upsertIncome'); haptic(); closeSheet(); toast('Доход сохранён');
+}
+
 /* client card */
 function openClient(key) {
   const c = clients().find(x => x.key === key); if (!c) return;
@@ -749,6 +797,12 @@ const A = {
   saveMsgs: () => saveMsgs(),
   resetMsg: d => { const el = $('#' + d.v); if (el) el.value = MSG_DEF[d.k]; },
   newExp: () => openExpense(null),
+  newInc: () => openIncome(null),
+  inc: d => openIncome(d.v),
+  icat: (d, el) => { IN.category = d.v; [...$('#if-c').children].forEach(b => b.classList.toggle('on', b === el)); },
+  icur: (d, el) => { IN.cur = d.v; [...$('#if-cur').children].forEach(b => b.classList.toggle('on', b === el)); $('#if-al').textContent = d.v === 'usd' ? 'Сумма, $' : 'Сумма, ₫'; $('#if-rbox').hidden = d.v !== 'usd'; $('#if-a').value = ''; IN.amount = 0; IN.usd = 0; $('#if-eq').textContent = ''; $('#if-a').focus(); },
+  saveInc: () => saveInc(),
+  delInc: (d, el) => { if (el.dataset.sure) { remove('incomes', d.v, 'deleteIncome'); closeSheet(); toast('Доход удалён'); } else { el.dataset.sure = '1'; el.textContent = 'Точно удалить?'; } },
   exp: d => openExpense(d.v),
   cat: (d, el) => { E.category = d.v; [...$('#ef-c').children].forEach(b => b.classList.toggle('on', b === el)); },
   saveExp: () => saveExp(),
